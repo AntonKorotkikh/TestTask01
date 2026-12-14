@@ -1,0 +1,71 @@
+﻿This conversation was generated with Duck.ai (https://duck.ai) using Anthropic's Claude Haiku 5.5 Model. AI chats may display inaccurate or offensive information (see https://duckduckgo.com/duckai/privacy-terms for more info).
+
+====================
+
+User prompt 1 of 1 - 12/11/2026, 1:35:28 PM:
+ASP.NET Web API: HTTP response about cooldown for a specific requested action that doesn't imply throttling of other requests by the user.
+
+Claude Haiku 5.5:
+<!-- I'm working out which status code fits a cooldown on one specific action in ASP.NET Web API without implying the client is throttled overall. I'm weighing 409 Conflict, 423 Locked, and 425 Too Early against 429 Too Many Requests with a Retry-After header, which is often used even for per-action limits.
+
+I'm weighing the alternatives: 403 with an explanatory body, 409 Conflict, 423 Locked, and 425 Too Early, and I'm noting that 429 is defined as a generic "too many requests" response. Retry-After can accompany several status codes, so I'm considering whether a 409 with problem details and a Retry-After header would signal a state conflict on this action without suggesting overall throttling.
+
+Now I'm working out the ASP.NET Core code for returning the cooldown response, using a 409 with a Retry-After header, and checking how the built-in rate limiter's default 503 relates to a 429 setup.
+
+Still writing the cooldown handler...
+
+Still writing the cooldown response code...
+
+I'm noting that 429 is the status code to avoid if I don't want to signal general throttling, though some clients, like generic retry handlers in Polly or HttpClient, treat 429 specially, while a 409 won't be auto-retried, so the Retry-After header has to be read explicitly. The scope of the cooldown belongs in the response body.
+
+ -->
+**Use `409 Conflict` with a `Retry-After` header and a Problem Details body.** It describes the resource's current state (the action was recently performed), not the user's overall request volume, so it doesn't suggest that the user is being throttled.
+
+| Status code | Fit for a per-action cooldown | Main concern |
+|---|---|---|
+| **409 Conflict** | Good. The action conflicts with the resource's current state. | Few clients auto-retry 409, so the client must read `Retry-After`. |
+| 429 Too Many Requests | Poor for your case. It signals rate limiting, which often implies the user's other requests are limited too. | Generic retry logic and middleware treat it as a global throttle. |
+| 403 Forbidden | Poor. It says the user isn't permitted, not that they must wait. | Clients will treat it as an authorization failure. |
+| 423 Locked | Possible, but it's a WebDAV status and rarely understood by generic clients. | Unfamiliar outside WebDAV. |
+| 425 Too Early | Poor. It's meant for TLS early-data replay protection. | Misused for timing semantics. |
+
+### Implementation in ASP.NET Core
+
+`Retry-After` is allowed on any response under RFC 9110, so you can send it with a 409. The scope of the cooldown belongs in the body, not in the status code.
+
+```csharp
+using System.Globalization;
+
+app.MapPost("/orders/{id:int}/resend-confirmation",
+    async (int id, HttpContext context, ICooldownStore cooldowns) =>
+{
+    var remaining = await cooldowns.GetRemainingAsync(id, "resend-confirmation");
+
+    if (remaining is { } wait)
+    {
+        var seconds = (int)Math.Ceiling(wait.TotalSeconds);
+        context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+
+        return Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "Action on cooldown",
+            detail: $"This action can be repeated in {seconds} seconds.",
+            extensions: new Dictionary<string, object?>
+            {
+                ["action"] = "resend-confirmation",
+                ["retryAfterSeconds"] = seconds
+            });
+    }
+
+    await cooldowns.StartAsync(id, "resend-confirmation");
+    await SendConfirmationAsync(id);
+    return Results.Accepted();
+});
+```
+
+Key points about this design:
+
+- **Scope the cooldown per action and resource.** Keying it on `(id, "resend-confirmation")` means other endpoints and other resources stay unaffected.
+- **Name the action in the body.** The `action` extension tells the client exactly what is on cooldown, which reinforces that it isn't a general limit.
+- **Keep the 429 rate limiter separate.** If you also use ASP.NET Core's rate-limiting middleware for genuine abuse protection, leave it as a separate mechanism. Its default rejection status is 503, and you can change it to 429 if needed.
+- **Tell client developers to read `Retry-After`.** Generic HttpClient retry policies (such as Polly's defaults) won't retry a 409 on their own, so the client code has to handle the cooldown explicitly.

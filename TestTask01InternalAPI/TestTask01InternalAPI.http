@@ -1,0 +1,6 @@
+@TestTask01InternalAPI_HostAddress = http://localhost:5079
+
+GET {{TestTask01InternalAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

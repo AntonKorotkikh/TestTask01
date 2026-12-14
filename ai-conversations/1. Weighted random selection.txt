@@ -1,0 +1,116 @@
+﻿This conversation was generated with Duck.ai (https://duck.ai) using Anthropic's Claude Haiku 5.5 Model. AI chats may display inaccurate or offensive information (see https://duckduckgo.com/duckai/privacy-terms for more info).
+
+====================
+
+User prompt 1 of 1 - 12/11/2026, 7:58:38 AM:
+C# algorithm for biased RNG (for example, one that yields values [1..5] based on priorities 100, 80, 120, 140, 20).
+
+Claude Haiku 5.5:
+<!-- I'm working out the weighted selection for values 1 through 5 with priorities 100, 80, 120, 140, and 20, which sum to 460, so each value's probability is its weight divided by 460.
+
+Still writing the C# weighted random class...
+
+Still writing the weighted selection logic...
+
+Still working through the binary search, checking the boundary logic against the cumulative totals.
+
+Checking the boundary cases now: a roll of 99 lands on the first item, 100 moves to the second, and 459 ends at the last index.
+
+Now I'm adding the tuple conversion detail and a quick LINQ alternative for one-off use, then checking the probabilities against each weight over 460.
+
+Wrapping up with a mention of the Vose alias method for constant-time sampling when draws are heavy, and I'll keep that note short.
+
+ -->
+The standard approach is **weighted selection with cumulative sums**: pick a random integer in `[0, total)`, then find the first entry whose cumulative weight exceeds it. For your weights, the total is **460**, so value 1 is chosen with probability 100/460, and so on.
+
+| Value | Weight | Cumulative upper bound (exclusive) | Probability |
+|-------|--------|-------------------------------------|-------------|
+| 1 | 100 | 100 | 21.7% |
+| 2 | 80 | 180 | 17.4% |
+| 3 | 120 | 300 | 26.1% |
+| 4 | 140 | 440 | 30.4% |
+| 5 | 20 | 460 | 4.3% |
+
+## Implementation
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public sealed class WeightedRandom<T>
+{
+    private readonly T[] _items;
+    private readonly int[] _cumulative;
+    private readonly int _total;
+    private readonly Random _rng;
+
+    public WeightedRandom(IReadOnlyList<(T Item, int Weight)> entries, Random? rng = null)
+    {
+        if (entries is null || entries.Count == 0)
+            throw new ArgumentException("At least one entry is required.", nameof(entries));
+
+        _items = new T[entries.Count];
+        _cumulative = new int[entries.Count];
+        _rng = rng ?? Random.Shared;
+
+        int running = 0;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var (item, weight) = entries[i];
+            if (weight <= 0)
+                throw new ArgumentOutOfRangeException(nameof(entries), "Weights must be positive.");
+
+            running = checked(running + weight);
+            _items[i] = item;
+            _cumulative[i] = running;
+        }
+        _total = running;
+    }
+
+    /// <summary>Returns one item, chosen with probability weight / total.</summary>
+    public T Next()
+    {
+        int roll = _rng.Next(_total); // uniform in [0, total)
+
+        // Find the first index whose cumulative weight is greater than roll.
+        int lo = 0, hi = _cumulative.Length - 1;
+        while (lo < hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (_cumulative[mid] > roll)
+                hi = mid;
+            else
+                lo = mid + 1;
+        }
+        return _items[lo];
+    }
+}
+```
+
+### Usage
+
+```csharp
+var dice = new WeightedRandom<int>(new[]
+{
+    (1, 100),
+    (2, 80),
+    (3, 120),
+    (4, 140),
+    (5, 20),
+});
+
+for (int i = 0; i < 10; i++)
+{
+    Console.WriteLine(dice.Next());
+}
+```
+
+## How it works
+
+Think of the weights as adjacent segments on a line of length 460. Value 1 occupies `[0, 100)`, value 2 occupies `[100, 180)`, value 3 occupies `[180, 300)`, and so on. A random roll lands in exactly one segment, so the chance of each value equals its share of the line. The binary search makes each draw **O(log n)**, and the setup is O(n).
+
+## Notes
+
+- **Simple one-off version:** if you only need a single draw and don't care about speed, a linear scan is enough: pick `roll = rng.Next(total)`, subtract weights in order until `roll < weight`.
+- **Constant-time draws:** for very frequent sampling over many items, the Vose alias method gives O(1) per draw after O(n) preprocessing.
+- **Security:** `Random` is not cryptographically secure. If the outcome matters for money, games with real stakes, or anything adversarial, replace `_rng.Next` with a draw from `RandomNumberGenerator` (for example, `RandomNumberGenerator.GetInt32(_total)`).

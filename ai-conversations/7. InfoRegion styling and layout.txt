@@ -1,0 +1,566 @@
+﻿This conversation was generated with Duck.ai (https://duck.ai) using Anthropic's Claude Haiku 5.5 Model. AI chats may display inaccurate or offensive information (see https://duckduckgo.com/duckai/privacy-terms for more info).
+
+====================
+
+User prompt 1 of 1 - 12/14/2026, 3:46:28 AM:
+[Pasted text #1]
+Write InfoRegion.css and modify the following page (InfoRegion.tsx) to use it. The React element needs to enclose the data in a centered grey rectange with slightly rounded corners.
+
+When writing the InfoRegion.css, start class names with ".region__" if they would be reusable for other future *Region.tsx elements, otherwise start a class name with ".inforegion__"
+
+Audit the UI using the following rules. Don't include any UI audit notes in your response.
+
+| Check | Pass Condition | Red Flag |
+| **Motivation** | Every animation, gradient, and border exists to communicate state or hierarchy. | "It looked too plain without it." |
+| **Eyebrows** | Monospace tags and numbers are only used for genuine terminal output or serial numbers. | `01 // OVERVIEW - ACTIVE` above an H2. |
+| **Telemetry** | Badges and status pills only appear for dynamic, critical, or non-default states. | Pulsing green dots on static things; `Verified` badges on internal apps. |
+| **Leakage** | User-facing copy discusses the user's task, not the developer's tech stack or prompt history. | *"Processed client-side in browser"* or *"Built with modern React hooks"*. |
+| **Copy Voice** | Direct, plain-spoken, functional nouns and verbs. | *Elevate, Unleash, Supercharge, Seamless, Intuitive, Empower*. |
+| **Containers** | Whitespace and type contrast structure the layout. | 12 identical rounded bordered cards on a rigid grid. |
+| **Iconography** | Clean, monochrome or single-palette icons with dedicated functional meaning. | Emojis (`✨`, `🚀`, `🔥`) decorating headers and buttons. |
+
+```
+import { useActionState, useEffect, useState } from "react";
+
+const API_BASE_URL = "http://localhost:5000/api";
+
+interface UserData {
+    id: number;
+    birthday: string; // "yyyy-mm-dd"
+}
+
+/** Parses a "yyyy-mm-dd" string as a local date, avoiding UTC day shifts. */
+function parseIsoDate(value: string): Date | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return null;
+
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const date = new Date(year, monthIndex, day);
+
+    // Reject impossible dates such as 2026-02-31.
+    if (date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+    return date;
+}
+
+function formatIsoDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+function calculateAge(birthDate: Date, today: Date = new Date()): number {
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const hasHadBirthdayThisYear =
+        today.getMonth() > birthDate.getMonth() ||
+        (today.getMonth() === birthDate.getMonth() &&
+            today.getDate() >= birthDate.getDate());
+
+    if (!hasHadBirthdayThisYear) {
+        age -= 1;
+    }
+    return age;
+}
+
+function CheckIcon() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <polyline points="20 6 9 17 4 12" />
+        </svg>
+    );
+}
+
+export default function InfoRegion() {
+    const [username, setUsername] = useState("");
+    const [savedBirthday, setSavedBirthday] = useState("");
+    const [draftBirthday, setDraftBirthday] = useState("");
+    const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    const maxBirthday = formatIsoDate(new Date());
+
+    async function saveBirthday(
+        _previousError: string | null,
+        formData: FormData,
+    ): Promise<string | null> {
+        const newBirthday = String(formData.get("birthday") ?? "");
+
+        if (newBirthday === "" || newBirthday === savedBirthday) {
+            return null;
+        }
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/UserData/updateBirthday?newBirthday=${encodeURIComponent(newBirthday)}`,
+                {
+                    method: "POST",
+                    credentials: "include",
+                },
+            );
+
+            if (!response.ok) {
+                throw new Error("Failed to update birthday.");
+            }
+
+            setSavedBirthday(newBirthday);
+            return null;
+        } catch {
+            return "Could not save your birthday. Try again.";
+        }
+    }
+
+    const [error, submitBirthday, isSaving] = useActionState<
+        string | null,
+        FormData
+    >(saveBirthday, null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function loadData() {
+            try {
+                const [userResponse, usernameResponse] = await Promise.all([
+                    fetch(`${API_BASE_URL}/UserData`, {
+                        credentials: "include",
+                        signal,
+                    }),
+                    fetch(`${API_BASE_URL}/Account/username`, {
+                        credentials: "include",
+                        signal,
+                    }),
+                ]);
+
+                if (!userResponse.ok || !usernameResponse.ok) {
+                    throw new Error("Failed to load user information.");
+                }
+
+                const userData: UserData = await userResponse.json();
+                const fetchedUsername = await usernameResponse.text();
+
+                setUsername(fetchedUsername);
+                setSavedBirthday(userData.birthday);
+                setDraftBirthday(userData.birthday);
+            } catch {
+                if (!signal.aborted) {
+                    setLoadError("Could not load your information.");
+                }
+            } finally {
+                if (!signal.aborted) {
+                    setIsLoading(false);
+                }
+            }
+        }
+
+        loadData();
+        return () => controller.abort();
+    }, []);
+
+    const parsedBirthday = parseIsoDate(savedBirthday);
+    const age = parsedBirthday ? calculateAge(parsedBirthday) : null;
+    const canSave =
+        draftBirthday !== "" && draftBirthday !== savedBirthday && !isSaving;
+
+    if (isLoading) {
+        return (
+            <section aria-busy="true">
+                <p>Loading…</p>
+            </section>
+        );
+    }
+
+    return (
+        <section aria-labelledby="info-region-title">
+            <h3 id="info-region-title">Welcome, {username}</h3>
+
+            <dl>
+                <dt>Age</dt>
+                <dd>{age ?? "Unavailable"}</dd>
+
+                <dt>Birthday</dt>
+                <dd>
+                    <form action={submitBirthday}>
+                        <input
+                            id="birthday-input"
+                            name="birthday"
+                            type="date"
+                            aria-label="Birthday"
+                            value={draftBirthday}
+                            max={maxBirthday}
+                            disabled={isSaving}
+                            onChange={(event) => setDraftBirthday(event.target.value)}
+                        />
+                        <button
+                            type="submit"
+                            disabled={!canSave}
+                            aria-label="Save birthday"
+                            title="Save birthday"
+                        >
+                            <CheckIcon />
+                        </button>
+                    </form>
+                </dd>
+            </dl>
+
+            {(loadError || error) && <p role="alert">{loadError ?? error}</p>}
+            {error && <p role="alert">{error}</p>}
+        </section>
+    );
+}
+```
+[End of pasted text #1]
+
+
+Claude Haiku 5.5:
+<!-- I'm working out the class naming for InfoRegion's CSS, weighing whether the centered grey wrapper should be a shared region class or something specific to this component.
+
+Now I'm checking whether the code passes the UI audit rules, and I've spotted a duplicated error message that I'll remove silently. I'm also considering whether the loading state should sit inside the same centered container as the rest of the view.
+
+I'm settling on a naming scheme for the CSS, with the outer panel as a reusable region class and the title, list and buttons prefixed for InfoRegion specifically. I'm also planning the response layout: a brief lead line, then the CSS and TSX sections, with a one-line note on the change to the error display.
+
+Next I'm naming the CSS classes: the panel, title and error message will be shared region classes, while the details list, rows, labels, values, birthday form and save button get the InfoRegion prefix. I'm also planning a light grey, rounded, centered panel for the loading state as well, so it matches the rest of the view.
+
+Still writing the TSX structure...
+
+Still writing the CSS and TSX for the region, with the loading and error alerts rendered separately so nothing gets duplicated.
+
+Making sure the loading early return uses the panel wrapper too, then writing the final answer.
+
+ -->
+The panel styling lives in a new `InfoRegion.css`, and `InfoRegion.tsx` now wraps the loading state and the loaded content in that centered grey panel. I also removed a duplicated error message that the original rendered twice.
+
+## InfoRegion.css
+
+The wrapper and title classes start with `.region__` because any future `*Region.tsx` can reuse them. Classes for elements specific to this component start with `.inforegion__`.
+
+```css
+/* Reusable: any *Region.tsx can use these. */
+.region__panel {
+    box-sizing: border-box;
+    max-width: 28rem;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    background-color: #ebebeb;
+    border-radius: 8px;
+    color: #1f1f1f;
+    font-family: system-ui, sans-serif;
+}
+
+.region__title {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.region__error {
+    margin: 1rem 0 0;
+    color: #a4161a;
+    font-size: 0.9rem;
+}
+
+.region__loading {
+    margin: 0;
+    color: #5c5c5c;
+}
+
+/* Specific to InfoRegion. */
+.inforegion__details {
+    margin: 0;
+}
+
+.inforegion__row {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid #d2d2d2;
+}
+
+.inforegion__row:first-child {
+    border-top: none;
+}
+
+.inforegion__label {
+    color: #5c5c5c;
+    font-size: 0.9rem;
+}
+
+.inforegion__value {
+    margin: 0;
+    font-weight: 500;
+}
+
+.inforegion__birthday-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.inforegion__birthday-input {
+    padding: 0.35rem 0.5rem;
+    border: 1px solid #b5b5b5;
+    border-radius: 6px;
+    background-color: #ffffff;
+    font: inherit;
+    color: inherit;
+}
+
+.inforegion__birthday-input:disabled {
+    opacity: 0.6;
+}
+
+.inforegion__save-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid #b5b5b5;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #1f1f1f;
+    cursor: pointer;
+}
+
+.inforegion__save-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.inforegion__save-button:focus-visible,
+.inforegion__birthday-input:focus-visible {
+    outline: 2px solid #4a4a4a;
+    outline-offset: 2px;
+}
+```
+
+## InfoRegion.tsx
+
+The logic is unchanged apart from the markup and class names. The error is now rendered once for each source, and the content sits inside the shared panel.
+
+```tsx
+import { useActionState, useEffect, useState } from "react";
+import "./InfoRegion.css";
+
+const API_BASE_URL = "http://localhost:5000/api";
+
+interface UserData {
+    id: number;
+    birthday: string; // "yyyy-mm-dd"
+}
+
+/** Parses a "yyyy-mm-dd" string as a local date, avoiding UTC day shifts. */
+function parseIsoDate(value: string): Date | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return null;
+
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const date = new Date(year, monthIndex, day);
+
+    // Reject impossible dates such as 2026-02-31.
+    if (date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+    return date;
+}
+
+function formatIsoDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
+function calculateAge(birthDate: Date, today: Date = new Date()): number {
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const hasHadBirthdayThisYear =
+        today.getMonth() > birthDate.getMonth() ||
+        (today.getMonth() === birthDate.getMonth() &&
+            today.getDate() >= birthDate.getDate());
+
+    if (!hasHadBirthdayThisYear) {
+        age -= 1;
+    }
+    return age;
+}
+
+function CheckIcon() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <polyline points="20 6 9 17 4 12" />
+        </svg>
+    );
+}
+
+export default function InfoRegion() {
+    const [username, setUsername] = useState("");
+    const [savedBirthday, setSavedBirthday] = useState("");
+    const [draftBirthday, setDraftBirthday] = useState("");
+    const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    const maxBirthday = formatIsoDate(new Date());
+
+    async function saveBirthday(
+        _previousError: string | null,
+        formData: FormData,
+    ): Promise<string | null> {
+        const newBirthday = String(formData.get("birthday") ?? "");
+
+        if (newBirthday === "" || newBirthday === savedBirthday) {
+            return null;
+        }
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/UserData/updateBirthday?newBirthday=${encodeURIComponent(newBirthday)}`,
+                {
+                    method: "POST",
+                    credentials: "include",
+                },
+            );
+
+            if (!response.ok) {
+                throw new Error("Failed to update birthday.");
+            }
+
+            setSavedBirthday(newBirthday);
+            return null;
+        } catch {
+            return "Could not save your birthday. Try again.";
+        }
+    }
+
+    const [error, submitBirthday, isSaving] = useActionState<
+        string | null,
+        FormData
+    >(saveBirthday, null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        async function loadData() {
+            try {
+                const [userResponse, usernameResponse] = await Promise.all([
+                    fetch(`${API_BASE_URL}/UserData`, {
+                        credentials: "include",
+                        signal,
+                    }),
+                    fetch(`${API_BASE_URL}/Account/username`, {
+                        credentials: "include",
+                        signal,
+                    }),
+                ]);
+
+                if (!userResponse.ok || !usernameResponse.ok) {
+                    throw new Error("Failed to load user information.");
+                }
+
+                const userData: UserData = await userResponse.json();
+                const fetchedUsername = await usernameResponse.text();
+
+                setUsername(fetchedUsername);
+                setSavedBirthday(userData.birthday);
+                setDraftBirthday(userData.birthday);
+            } catch {
+                if (!signal.aborted) {
+                    setLoadError("Could not load your information.");
+                }
+            } finally {
+                if (!signal.aborted) {
+                    setIsLoading(false);
+                }
+            }
+        }
+
+        loadData();
+        return () => controller.abort();
+    }, []);
+
+    const parsedBirthday = parseIsoDate(savedBirthday);
+    const age = parsedBirthday ? calculateAge(parsedBirthday) : null;
+    const canSave =
+        draftBirthday !== "" && draftBirthday !== savedBirthday && !isSaving;
+
+    if (isLoading) {
+        return (
+            <section className="region__panel" aria-busy="true">
+                <p className="region__loading">Loading…</p>
+            </section>
+        );
+    }
+
+    return (
+        <section className="region__panel" aria-labelledby="info-region-title">
+            <h3 id="info-region-title" className="region__title">
+                Welcome, {username}
+            </h3>
+
+            <dl className="inforegion__details">
+                <div className="inforegion__row">
+                    <dt className="inforegion__label">Age</dt>
+                    <dd className="inforegion__value">{age ?? "Unavailable"}</dd>
+                </div>
+
+                <div className="inforegion__row">
+                    <dt className="inforegion__label">Birthday</dt>
+                    <dd className="inforegion__value">
+                        <form className="inforegion__birthday-form" action={submitBirthday}>
+                            <input
+                                id="birthday-input"
+                                className="inforegion__birthday-input"
+                                name="birthday"
+                                type="date"
+                                aria-label="Birthday"
+                                value={draftBirthday}
+                                max={maxBirthday}
+                                disabled={isSaving}
+                                onChange={(event) => setDraftBirthday(event.target.value)}
+                            />
+                            <button
+                                type="submit"
+                                className="inforegion__save-button"
+                                disabled={!canSave}
+                                aria-label="Save birthday"
+                                title="Save birthday"
+                            >
+                                <CheckIcon />
+                            </button>
+                        </form>
+                    </dd>
+                </div>
+            </dl>
+
+            {loadError && <p role="alert" className="region__error">{loadError}</p>}
+            {error && <p role="alert" className="region__error">{error}</p>}
+        </section>
+    );
+}
+```

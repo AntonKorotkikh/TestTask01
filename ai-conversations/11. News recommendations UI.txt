@@ -1,0 +1,633 @@
+﻿This conversation was generated with Duck.ai (https://duck.ai) using Anthropic's Claude Haiku 5.5 Model. AI chats may display inaccurate or offensive information (see https://duckduckgo.com/duckai/privacy-terms for more info).
+
+====================
+
+User prompt 1 of 3 - 12/14/2026, 8:19:39 AM:
+[Pasted text #1]
+Write NewsRegion.tsx that includes the following in its UI:
+- a header: <h3>News</h3>
+- a list of three news articles:
+	- news article title
+	- "URL: " https://news.ycombinator.com/item?id={hits.{hit}.{story_id}}
+	- "Source: " {hits.{hit}.{url}}
+	- "Show more like this" button
+	- "Show less like this" button
+
+If you need to use forms, do not use FormEvent, use React forms instead.
+
+On page load, look at list of interests in GET http://localhost:5000/api/UserData (include the cookie)
+Example of UserData JSON response: {"id":1,"birthday":"1866-05-07","interests":[{"id":8,"title":"cooking","priority":100}],"newsUrlsMarkedUninteresting":["url1", "url2"]}
+Take all interests and use weighted random selection on their priority values. Pick 3 interests this way.
+Query each interest's title (1.2s delay between each query):
+https://hn.algolia.com/api/v1/search?query={title}&tags=story
+Pick the topmost hit whose {hits.{hit}.{url}} is not contained in UserData.newsUrlsMarkedUninteresting 
+
+If "Show more like this" is clicked, send POST http://localhost:5000/api/Interests/{id}/like (include the cookie) and clear news and load UserData again and load news again.
+If "Show less like this" is clicked, send POST http://localhost:5000/api/Interests/{id}/dislike (include the cookie) and clear news and load UserData again and load news again. This request requires JSON that includes "InterestId":{id} and "Url":{hit.{hit}.{url}}.
+
+Use as many common CSS classes from Region.css as possible. If there isn't a suitable class, add a new class to Region.css if it very likely could be reusable by other Regions and to NewsRegion.css otherwise.
+
+Audit the UI using the following rules. Don't include any UI audit notes in your response.
+
+| Check | Pass Condition | Red Flag |
+| **Motivation** | Every animation, gradient, and border exists to communicate state or hierarchy. | "It looked too plain without it." |
+| **Eyebrows** | Monospace tags and numbers are only used for genuine terminal output or serial numbers. | `01 // OVERVIEW - ACTIVE` above an H2. |
+| **Telemetry** | Badges and status pills only appear for dynamic, critical, or non-default states. | Pulsing green dots on static things; `Verified` badges on internal apps. |
+| **Leakage** | User-facing copy discusses the user's task, not the developer's tech stack or prompt history. | *"Processed client-side in browser"* or *"Built with modern React hooks"*. |
+| **Copy Voice** | Direct, plain-spoken, functional nouns and verbs. | *Elevate, Unleash, Supercharge, Seamless, Intuitive, Empower*. |
+| **Containers** | Whitespace and type contrast structure the layout. | 12 identical rounded bordered cards on a rigid grid. |
+| **Iconography** | Clean, monochrome or single-palette icons with dedicated functional meaning. | Emojis (`✨`, `🚀`, `🔥`) decorating headers and buttons. |
+
+Region.css:
+```
+.region__panel {
+    box-sizing: border-box;
+    max-width: 28rem;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    background-color: #ebebeb;
+    border-radius: 8px;
+    color: #1f1f1f;
+    font-family: system-ui, sans-serif;
+}
+
+.region__title {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.region__error {
+    margin: 1rem 0 0;
+    color: #a4161a;
+    font-size: 0.9rem;
+}
+
+.region__loading {
+    margin: 0;
+    color: #5c5c5c;
+}
+
+.region__list {
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.region__list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #d0d0d0;
+}
+
+.region__empty {
+    margin: 0 0 1rem;
+    color: #5c5c5c;
+}
+
+.region__form {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.region__input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem;
+    border: 1px solid #8a8a8a;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: inherit;
+    font: inherit;
+}
+
+.region__button {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 4px;
+    background-color: #1f1f1f;
+    color: #ebebeb;
+    font: inherit;
+    cursor: pointer;
+}
+
+.region__button--plain {
+    padding: 0.25rem 0.5rem;
+    background: transparent;
+    color: #1f1f1f;
+}
+
+.region__actions {
+    margin-top: 1.5rem;
+}
+
+.region__caption {
+    margin: 0.5rem 0 0;
+    color: #5c5c5c;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.region__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0.5rem;
+    border: 1px dashed #8a8a8a;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #5c5c5c;
+    font: inherit;
+    cursor: pointer;
+}
+
+.region__placeholder:disabled {
+    cursor: default;
+}
+```
+[End of pasted text #1]
+
+
+Claude Haiku 5.5:
+<!-- I'm putting together a NewsRegion React component in TypeScript with its own CSS, and no tools are needed, so I'll just write the code directly. The component needs an "News" h3 heading and a list of three articles, each with a title, a Hacker News item link, a source line, and "Show more like this" and "Show less like this" buttons.
+
+I'm planning the news loading logic: fetching the user's interests, picking three by weighted random priority, and querying each one with a short delay, keeping the top hit not already marked uninteresting. I also need the like and dislike actions to hit their endpoints and then refresh the data.
+
+I'm settling on the CSS plan: a reusable `.region__meta` class in Region.css for the muted source and URL lines, and a few NewsRegion.css classes so each article stacks its title and meta vertically with its buttons in a row below.
+
+I'm weighing whether to read the Algolia hit's id from `story_id` or fall back to `objectID`, since story hits often carry the id in `objectID` rather than `story_id`.
+
+Next I'm building the state for the articles, with each one holding its interest, title, story ID and URL, and I'm wiring up a load-all function that clears the list, reloads the user data and then refetches the news. I'll skip any hit with no URL, since the source line depends on it, and make sure the list shows fewer than three articles when fewer are found, with an empty message when none are.
+
+Still writing the weighted picker, with the total-zero case falling back to uniform weights.
+
+Still working out the Algolia hit shape, with `story_id` as the primary id and `objectID` as a fallback. Then the news component's type definitions and the fetch helpers come next.
+
+Still writing the weighted picker, which will pull interests by priority and fall back to uniform weights when every total is zero.
+
+Still writing the weighted picker, which zeroes out negative priorities, falls back to equal weights when the total is zero, and removes each chosen interest from the pool.
+
+Checking the weighted picker's loop boundaries: the final index falls back to the last item if no roll lands earlier, so the selection always stays within the pool. Now I'm moving on to the user data fetch and the Algolia search helper, which takes a title and a set of excluded URLs.
+
+Still writing the search helper, which returns the first Algolia hit with a URL that isn't already excluded, or null if there isn't one.
+
+Still working through the reload flow: the effect will watch a reload key, cancel stale runs, and fetch the news again after a like or dislike.
+
+Still writing the news loading effect, which resets the state, fetches the user data, picks the interests and runs the Algolia search for each one.
+
+Still writing the query loop, with a delay between Algolia requests and a check for cancellation before each one.
+
+Still writing the feedback handler: it posts a like or dislike to the matching endpoint, sends the URL in the body only for dislikes, and bumps the reload key on success so the news reloads.
+
+Still writing the news component's render, with the heading, loading and error states, and the article list.
+
+Still writing the news list markup, with each article's title, a link to its Hacker News item, a source link, and the buttons.
+
+Still writing the component markup, with the heading as a region title and the article list in a panel, and I'm settling on plain styling for the show-less button and a filled style for show-more.
+
+Still working out the CSS for the meta lines and the article actions, putting the muted meta text in the shared Region stylesheet and the title and button row styling in NewsRegion.css.
+
+Still writing the CSS, adding a `.news-region__actions` row with a small top margin for the buttons, plus the reusable link and meta styling in Region.css and the full NewsRegion.css file.
+
+Finishing the answer: I'm settling on the response format now, keeping it lean with a short framing line and H3 headings for the three files, then writing the final TypeScript and CSS.
+
+ -->
+I've written `NewsRegion.tsx` to load three interests by weighted random selection, search Hacker News for each one, and let the user like or dislike each story. The shared styles use existing `Region.css` classes, with a few small additions to `Region.css` and new rules in `NewsRegion.css`.
+
+### NewsRegion.tsx
+
+```tsx
+import { useEffect, useState } from "react";
+import "./Region.css";
+import "./NewsRegion.css";
+
+type Interest = {
+  id: number;
+  title: string;
+  priority: number;
+};
+
+type UserData = {
+  id: number;
+  birthday: string;
+  interests: Interest[];
+  newsUrlsMarkedUninteresting: string[];
+};
+
+type AlgoliaHit = {
+  objectID: string;
+  story_id?: number | null;
+  title: string | null;
+  url: string | null;
+};
+
+type NewsItem = {
+  interestId: number;
+  title: string;
+  storyId: string;
+  url: string;
+};
+
+const USER_DATA_URL = "http://localhost:5000/api/UserData";
+const INTERESTS_API_URL = "http://localhost:5000/api/Interests";
+const ALGOLIA_SEARCH_URL = "https://hn.algolia.com/api/v1/search";
+const NEWS_COUNT = 3;
+const QUERY_DELAY_MS = 1200;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// Weighted random selection without replacement, using each interest's priority as its weight.
+function pickWeightedInterests(interests: Interest[], count: number): Interest[] {
+  const pool = [...interests];
+  const picked: Interest[] = [];
+
+  while (picked.length < count && pool.length > 0) {
+    const weights = pool.map((interest) => Math.max(interest.priority, 0));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+
+    // If every priority is zero, fall back to equal weights.
+    const effectiveWeights = total > 0 ? weights : pool.map(() => 1);
+    const effectiveTotal = total > 0 ? total : pool.length;
+
+    let roll = Math.random() * effectiveTotal;
+    let index = 0;
+    for (; index < pool.length - 1; index++) {
+      roll -= effectiveWeights[index];
+      if (roll < 0) break;
+    }
+
+    picked.push(pool[index]);
+    pool.splice(index, 1);
+  }
+
+  return picked;
+}
+
+async function fetchUserData(): Promise<UserData> {
+  const response = await fetch(USER_DATA_URL, { credentials: "include" });
+  if (!response.ok) {
+    throw new Error(`Could not load your interests (${response.status}).`);
+  }
+  return (await response.json()) as UserData;
+}
+
+// Returns the topmost story hit that has a URL and is not marked as uninteresting.
+async function searchStories(
+  title: string,
+  excludedUrls: Set<string>
+): Promise<AlgoliaHit | null> {
+  const params = new URLSearchParams({ query: title, tags: "story" });
+  const response = await fetch(`${ALGOLIA_SEARCH_URL}?${params.toString()}`);
+  if (!response.ok) {
+    throw new Error(`Could not search stories for "${title}" (${response.status}).`);
+  }
+
+  const data = (await response.json()) as { hits: AlgoliaHit[] };
+  const hit = data.hits.find((candidate) => {
+    return candidate.url !== null && !excludedUrls.has(candidate.url);
+  });
+
+  return hit ?? null;
+}
+
+export default function NewsRegion() {
+  const [items, setItems] = useState<NewsItem[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setStatus("loading");
+    setItems([]);
+    setErrorMessage(null);
+
+    const load = async () => {
+      try {
+        const userData = await fetchUserData();
+        const chosen = pickWeightedInterests(userData.interests, NEWS_COUNT);
+        const excludedUrls = new Set(userData.newsUrlsMarkedUninteresting);
+        const results: NewsItem[] = [];
+
+        for (let i = 0; i < chosen.length; i++) {
+          if (i > 0) {
+            await sleep(QUERY_DELAY_MS);
+          }
+          if (cancelled) return;
+
+          const interest = chosen[i];
+          const hit = await searchStories(interest.title, excludedUrls);
+          if (cancelled) return;
+
+          if (hit && hit.url) {
+            results.push({
+              interestId: interest.id,
+              title: hit.title ?? "Untitled story",
+              storyId: String(hit.story_id ?? hit.objectID),
+              url: hit.url,
+            });
+          }
+        }
+
+        if (!cancelled) {
+          setItems(results);
+          setStatus("ready");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMessage(err instanceof Error ? err.message : "Could not load news.");
+          setStatus("error");
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const sendFeedback = async (item: NewsItem, action: "like" | "dislike") => {
+    setErrorMessage(null);
+
+    try {
+      const init: RequestInit = { method: "POST", credentials: "include" };
+
+      if (action === "dislike") {
+        init.headers = { "Content-Type": "application/json" };
+        init.body = JSON.stringify({ InterestId: item.interestId, Url: item.url });
+      }
+
+      const response = await fetch(`${INTERESTS_API_URL}/${item.interestId}/${action}`, init);
+      if (!response.ok) {
+        throw new Error(`Could not save your feedback (${response.status}).`);
+      }
+
+      // Clears the list, reloads user data, and fetches news again.
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Could not save your feedback.");
+    }
+  };
+
+  return (
+    <section className="region__panel news-region">
+      <h3 className="region__title">News</h3>
+
+      {status === "loading" && <p className="region__loading">Loading news...</p>}
+
+      {status === "error" && errorMessage && (
+        <p className="region__error">{errorMessage}</p>
+      )}
+
+      {status === "ready" && items.length === 0 && (
+        <p className="region__empty">No stories found for your interests.</p>
+      )}
+
+      {items.length > 0 && (
+        <ul className="region__list">
+          {items.map((item) => (
+            <li key={`${item.interestId}-${item.storyId}`} className="region__list-item news-region__item">
+              <p className="news-region__title">{item.title}</p>
+
+              <p className="region__meta">
+                URL:{" "}
+                <a
+                  className="region__link"
+                  href={`https://news.ycombinator.com/item?id=${item.storyId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  https://news.ycombinator.com/item?id={item.storyId}
+                </a>
+              </p>
+
+              <p className="region__meta">
+                Source:{" "}
+                <a
+                  className="region__link"
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {item.url}
+                </a>
+              </p>
+
+              <div className="news-region__actions">
+                <button
+                  type="button"
+                  className="region__button"
+                  onClick={() => sendFeedback(item, "like")}
+                >
+                  Show more like this
+                </button>
+                <button
+                  type="button"
+                  className="region__button region__button--plain"
+                  onClick={() => sendFeedback(item, "dislike")}
+                >
+                  Show less like this
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+```
+
+### Region.css additions
+
+These two classes are general enough for any region, so they go in the shared stylesheet. Add them to the end of `Region.css`:
+
+```css
+.region__meta {
+    margin: 0.25rem 0 0;
+    color: #5c5c5c;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.region__link {
+    color: #1f1f1f;
+    overflow-wrap: anywhere;
+}
+```
+
+### NewsRegion.css
+
+This file holds the styles specific to the news list:
+
+```css
+.news-region__item {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.news-region__title {
+    margin: 0;
+    font-weight: 600;
+}
+
+.news-region__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+```
+
+### Notes on the implementation
+
+- Hacker News items sometimes have no `story_id` in Algolia results, so the component uses `story_id` and falls back to `objectID`. Both values are the HN item ID.
+- Hits without a `url` (such as Ask HN posts) are skipped, since there would be no source to display.
+- Each interest is picked at most once, so the three stories come from three different interests when you have at least three.
+- Like and dislike requests increment a reload key. That re-runs the load effect, which clears the list, fetches user data again, and searches news again.
+
+--------------------
+
+User prompt 2 of 3 - 12/14/2026, 8:21:59 AM:
+> Each interest is picked at most once, so the three stories come from three different interests when you have at least three.
+
+An interest may be picked more than once. Also, display the interest's title that was used to find the news article. Respond with brief code snippets.
+
+Claude Haiku 5.5:
+<!-- The user thinks an interest can be picked more than once, so my note about that may be wrong. My code samples without replacement and allows each interest only once. The spec's "pick 3 interests this way" with weighted random selection could also mean with replacement, so I'll switch to that and show the interest title too.
+
+Still changing the picking logic to with-replacement and adding the interest title to each item...
+
+Checking the code I'm writing for the weighted pick. It's going with replacement, so the same interest can come up more than once, and the snippet is being built around that.
+
+Still writing the weighted pick... Looping through the interests and rolling against each weight to choose one at a time.
+
+ -->
+You're right. Weighted random selection can pick the same interest more than once, so the earlier code was too strict. Here are the three changes.
+
+### Weighted selection with replacement
+
+Replace `pickWeightedInterests` with this version. It no longer removes picked interests from the pool:
+
+```tsx
+// Weighted random selection with replacement, using each interest's priority as its weight.
+function pickWeightedInterests(interests: Interest[], count: number): Interest[] {
+  const weights = interests.map((interest) => Math.max(interest.priority, 0));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+
+  // If every priority is zero, fall back to equal weights.
+  const effectiveWeights = total > 0 ? weights : interests.map(() => 1);
+  const effectiveTotal = total > 0 ? total : interests.length;
+
+  const picked: Interest[] = [];
+  for (let n = 0; n < count && interests.length > 0; n++) {
+    let roll = Math.random() * effectiveTotal;
+    let index = 0;
+    for (; index < interests.length - 1; index++) {
+      roll -= effectiveWeights[index];
+      if (roll < 0) break;
+    }
+    picked.push(interests[index]);
+  }
+
+  return picked;
+}
+```
+
+### Showing the interest title
+
+Add the title to the `NewsItem` type:
+
+```tsx
+type NewsItem = {
+  interestId: number;
+  interestTitle: string;
+  title: string;
+  storyId: string;
+  url: string;
+};
+```
+
+Include it when results are pushed in the load effect:
+
+```tsx
+results.push({
+  interestId: interest.id,
+  interestTitle: interest.title,
+  title: hit.title ?? "Untitled story",
+  storyId: String(hit.story_id ?? hit.objectID),
+  url: hit.url,
+});
+```
+
+Then render it under the story title:
+
+```tsx
+<p className="news-region__title">{item.title}</p>
+<p className="region__meta">Interest: {item.interestTitle}</p>
+```
+
+### Keys for repeated interests
+
+Because the same interest can now appear twice, the list key must not depend only on the interest ID. Update the map to use the index:
+
+```tsx
+{items.map((item, index) => (
+  <li key={`${index}-${item.storyId}`} className="region__list-item news-region__item">
+```
+
+Since the same interest runs the same search twice, a repeated interest can show the same story twice. If you'd rather skip stories already in the list, I can add that check.
+
+--------------------
+
+User prompt 3 of 3 - 12/14/2026, 8:34:10 AM:
+Make sure that news don't repeat in the same displayed set (for example, if interest "linux" yields a url from hit 1, the second "linux" result should be hit 2). Share brief code snippets.
+
+Claude Haiku 5.5:
+<!-- I'm going to pick each story by searching the hits and taking the topmost one whose URL is neither excluded nor already displayed, so I'll pass a set holding both the excluded and already-shown URLs into the search. That covers the "linux" case where the second pick should be the second hit. In the load loop I'll keep a running set of shown URLs to feed in.
+
+I'm switching the plan to a single `blocked` set seeded with the excluded URLs, and adding each chosen URL to it after every pick, so `searchStories` only has to check that one set. The 1.2s delay stays, and cached repeat hits are fine since the blocked set filters them out.
+
+ -->
+Each story URL is now added to a set as soon as it's shown, and later searches skip any URL in that set. A repeated interest therefore moves on to its next-highest hit.
+
+### Track shown URLs in the load loop
+
+Replace the loop body in the load effect. It starts from the uninteresting URLs and adds each chosen story's URL:
+
+```tsx
+const blockedUrls = new Set(userData.newsUrlsMarkedUninteresting);
+const results: NewsItem[] = [];
+
+for (let i = 0; i < chosen.length; i++) {
+  if (i > 0) {
+    await sleep(QUERY_DELAY_MS);
+  }
+  if (cancelled) return;
+
+  const interest = chosen[i];
+  const hit = await searchStories(interest.title, blockedUrls);
+  if (cancelled) return;
+
+  if (hit && hit.url) {
+    blockedUrls.add(hit.url);
+    results.push({
+      interestId: interest.id,
+      interestTitle: interest.title,
+      title: hit.title ?? "Untitled story",
+      storyId: String(hit.story_id ?? hit.objectID),
+      url: hit.url,
+    });
+  }
+}
+```
+
+The `searchStories` function doesn't need any changes. It already returns the first hit whose URL is not in the set it receives.

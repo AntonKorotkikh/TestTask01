@@ -1,0 +1,103 @@
+.games-region__pair {
+    display: flex;
+    justify-content: space-around;
+    align-items: stretch;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.games-region__column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
+}
+
+.games-region__die {
+    width: 6rem;
+    height: 6rem;
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.games-region__die svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.games-region__die--rolled {
+    border: none;
+    background: none;
+}
+
+.games-region__die-face {
+    fill: #ffffff;
+    stroke: #1f1f1f;
+    stroke-width: 3;
+}
+
+.games-region__pip {
+    fill: #1f1f1f;
+}
+
+.games-region__tarot {
+    width: 8rem;
+    aspect-ratio: 8 / 13;
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.games-region__tarot img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    cursor: pointer;
+}
+
+.games-region__tarot--drawn {
+    border: none;
+    background: none;
+}
+
+.games-region__die:disabled,
+.games-region__tarot:disabled {
+    cursor: default;
+}
+
+.games-region__astrology {
+    text-align: center;
+}
+
+.games-region__sign {
+    margin: 0 0 0.5rem;
+    font-size: 3rem;
+    line-height: 1;
+    font-variant-emoji: text;
+}
+
+.games-region__horoscope {
+    margin: 1rem;
+}
+
+.games-region__date {
+    gap: 0.25rem;
+    margin-top: 1rem;
+    color: #5c5c5c;
+    font-size: 0.9rem;
+}

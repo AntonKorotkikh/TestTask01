@@ -1,0 +1,498 @@
+﻿This conversation was generated with Duck.ai (https://duck.ai) using Anthropic's Claude Haiku 5.5 Model. AI chats may display inaccurate or offensive information (see https://duckduckgo.com/duckai/privacy-terms for more info).
+
+====================
+
+User prompt 1 of 2 - 12/14/2026, 2:37:55 AM:
+Write a simple InfoRegion.tsx (without a Region.css for now) that follows best practices and displays the user's username, age (current date minus birthday) and birthday. The birthday field needs to be editable: add a checkmark button for sending the updated birthday next to the field.
+
+API for obtaining the data on page load: GET http://localhost:5000/api/UserData (include the cookie). UserData JSON example: {"id":1,"birthday":"1900-01-01"}
+
+API for obtaining the username on page load: GET http://localhost:5000/api/Account/username (returns the username string)
+
+API for updating the birthday: POST http://localhost:5000/api/updateBirthday?newBirthday=yyyy-mm-dd (include the cookie)
+
+Audit the UI using the following rules. Don't include the UI audit table in your response.
+
+| Check | Pass Condition | Red Flag |
+| **Motivation** | Every animation, gradient, and border exists to communicate state or hierarchy. | "It looked too plain without it." |
+| **Eyebrows** | Monospace tags and numbers are only used for genuine terminal output or serial numbers. | `01 // OVERVIEW - ACTIVE` above an H2. |
+| **Telemetry** | Badges and status pills only appear for dynamic, critical, or non-default states. | Pulsing green dots on static things; `Verified` badges on internal apps. |
+| **Leakage** | User-facing copy discusses the user's task, not the developer's tech stack or prompt history. | *"Processed client-side in browser"* or *"Built with modern React hooks"*. |
+| **Copy Voice** | Direct, plain-spoken, functional nouns and verbs. | *Elevate, Unleash, Supercharge, Seamless, Intuitive, Empower*. |
+| **Containers** | Whitespace and type contrast structure the layout. | 12 identical rounded bordered cards on a rigid grid. |
+| **Iconography** | Clean, monochrome or single-palette icons with dedicated functional meaning. | Emojis (`✨`, `🚀`, `🔥`) decorating headers and buttons. |
+
+Claude Haiku 5.5:
+<!-- The user wants a simple InfoRegion.tsx component with no tools, plus a UI audit against the rules, but without the audit table. I'll write the code, then add brief prose audit notes, and keep the formatting moderate with no tables.
+
+I'm settling on the component's design: a typed React function component that fetches on mount with cleanup, validates the birthday input, and computes age from the date parts directly to avoid timezone drift.
+
+Now I'm weighing how to describe the response itself: the code is a continuation of the same component, so a short progress phrase fits here.
+
+Still writing the date parsing and age helpers...
+
+Still writing the component's data loading and state setup...
+
+Still writing the data fetching and error handling...
+
+Still writing the username and birthday fetch logic...
+
+Still writing the save handler and request body...
+
+Still writing the date formatting and max-date helpers...
+
+Still writing the rendering and form markup...
+
+Still writing the birthday input and save button markup...
+
+Still writing the save button and check icon markup...
+
+Still writing the icon component and wrapping up the file...
+
+Now I'm moving on to the audit notes: the page has no motion, the loading state is plain text, and there are no gradients or badges. The save button stays disabled until the birthday changes, so the state is clear, and the copy avoids exposing the tech stack.
+
+Now I'm settling the audit notes: the age display stays a plain number since the "Age" label already makes it clear, and then I'll write out the final answer at a moderate length.
+
+ -->
+`InfoRegion.tsx` loads the username and user data on mount, shows the age calculated from the birthday, and lets the user edit the birthday with a checkmark button that saves it.
+
+```tsx
+import { useEffect, useState, type FormEvent } from "react";
+
+const API_BASE_URL = "http://localhost:5000/api";
+
+interface UserData {
+  id: number;
+  birthday: string; // "yyyy-mm-dd"
+}
+
+/** Parses a "yyyy-mm-dd" string as a local date, avoiding UTC day shifts. */
+function parseIsoDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const date = new Date(year, monthIndex, day);
+
+  // Reject impossible dates such as 2026-02-31.
+  if (date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+  return date;
+}
+
+function formatIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function calculateAge(birthDate: Date, today: Date = new Date()): number {
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const hasHadBirthdayThisYear =
+    today.getMonth() > birthDate.getMonth() ||
+    (today.getMonth() === birthDate.getMonth() &&
+      today.getDate() >= birthDate.getDate());
+
+  if (!hasHadBirthdayThisYear) {
+    age -= 1;
+  }
+  return age;
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+export function InfoRegion() {
+  const [username, setUsername] = useState("");
+  const [savedBirthday, setSavedBirthday] = useState("");
+  const [draftBirthday, setDraftBirthday] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const maxBirthday = formatIsoDate(new Date());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function loadData() {
+      try {
+        const [userResponse, usernameResponse] = await Promise.all([
+          fetch(`${API_BASE_URL}/UserData`, {
+            credentials: "include",
+            signal,
+          }),
+          fetch(`${API_BASE_URL}/Account/username`, {
+            credentials: "include",
+            signal,
+          }),
+        ]);
+
+        if (!userResponse.ok || !usernameResponse.ok) {
+          throw new Error("Failed to load user information.");
+        }
+
+        const userData: UserData = await userResponse.json();
+        const fetchedUsername = await usernameResponse.text();
+
+        setUsername(fetchedUsername);
+        setSavedBirthday(userData.birthday);
+        setDraftBirthday(userData.birthday);
+      } catch {
+        if (!signal.aborted) {
+          setError("Could not load your information.");
+        }
+      } finally {
+        if (!signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadData();
+    return () => controller.abort();
+  }, []);
+
+  const parsedBirthday = parseIsoDate(savedBirthday);
+  const age = parsedBirthday ? calculateAge(parsedBirthday) : null;
+  const canSave =
+    draftBirthday !== "" && draftBirthday !== savedBirthday && !isSaving;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canSave) return;
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/updateBirthday?newBirthday=${encodeURIComponent(draftBirthday)}`,
+        {
+          method: "POST",
+          credentials: "include",
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to update birthday.");
+      }
+
+      setSavedBirthday(draftBirthday);
+    } catch {
+      setError("Could not save your birthday. Try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <section aria-busy="true">
+        <p>Loading…</p>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="info-region-title">
+      <h2 id="info-region-title">Account</h2>
+
+      <dl>
+        <dt>Username</dt>
+        <dd>{username}</dd>
+
+        <dt>Age</dt>
+        <dd>{age ?? "Unavailable"}</dd>
+
+        <dt>Birthday</dt>
+        <dd>
+          <form onSubmit={handleSubmit}>
+            <input
+              id="birthday-input"
+              type="date"
+              aria-label="Birthday"
+              value={draftBirthday}
+              max={maxBirthday}
+              disabled={isSaving}
+              onChange={(event) => setDraftBirthday(event.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={!canSave}
+              aria-label="Save birthday"
+              title="Save birthday"
+            >
+              <CheckIcon />
+            </button>
+          </form>
+        </dd>
+      </dl>
+
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+```
+
+## Audit notes
+
+The component has no animations, gradients, or decorative borders, so nothing is there without a purpose. The only motion-free state signals are the disabled save button, which stays inactive until the birthday changes, and the loading text. There are no monospace labels, numbering, or status badges. The copy uses plain nouns and verbs such as "Username," "Save birthday," and "Could not save your birthday. Try again." and says nothing about the stack. The layout is one section with a definition list, not a grid of cards. The only icon is a single monochrome check that has a clear function, and there are no emojis.
+
+## Assumptions to confirm
+
+The username endpoint is treated as returning plain text, which is what ASP.NET Core sends for a string return value. If it returns JSON, replace `usernameResponse.text()` with `usernameResponse.json()`. Because the requests use `credentials: "include"`, your backend must send `Access-Control-Allow-Origin` set to the exact frontend origin, along with `Access-Control-Allow-Credentials: true`. The birthday input is limited to today's date, so future birthdays can't be selected in the UI.
+
+--------------------
+
+User prompt 2 of 2 - 12/14/2026, 2:39:59 AM:
+Modify InfoRegion.tsx to use React forms instead of FormEvent.
+
+Claude Haiku 5.5:
+<!-- I'm looking at React 19 form actions, where a `<form action>` takes an async function that receives FormData, paired with useActionState for error state and useFormStatus for pending. I plan to swap the onSubmit handler for that setup and read the birthday from FormData, keeping the current behavior the same.
+
+I'm working out how the action will store the saved birthday, since useActionState needs the loaded value as its initial state. I'm leaning toward returning the new birthday from the action itself and deriving the saved value from that state.
+
+I'm weighing whether to keep the birthday in useActionState or drop it for plain useState, since the loaded value has to seed the initial state and the action needs to update it. I'm leaning toward a few separate useState values plus an async form action that reads FormData and sets them directly, with a child submit button using useFormStatus for the pending state.
+
+I'm settling on useActionState with just an error string as its state, so the action returns either an error or null, and on success it updates the saved birthday through a closure setter.
+
+I'm checking the ordering of the hooks, since useActionState has to run before the loading early return, which it already does. I also need the input to carry the draft value under the name "birthday" so FormData picks it up. The closure over savedBirthday should be fine, and I'm thinking about whether removing the canSave check from submit is safe given the disabled button, including how Enter-key submission behaves.
+
+I'm wrapping up the form change: canSave will gate the button as the draft differs from the saved value and nothing is saving, and I'll add a guard in the action too. I'm also thinking about giving the user a brief note after the full updated file.
+
+ -->
+This version uses React 19 form actions. The `onSubmit` handler and `FormEvent` type are gone. The form's `action` receives a `FormData` object, and `useActionState` tracks the pending state and any error. This requires React 19.
+
+```tsx
+import { useActionState, useEffect, useState } from "react";
+
+const API_BASE_URL = "http://localhost:5000/api";
+
+interface UserData {
+  id: number;
+  birthday: string; // "yyyy-mm-dd"
+}
+
+/** Parses a "yyyy-mm-dd" string as a local date, avoiding UTC day shifts. */
+function parseIsoDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const date = new Date(year, monthIndex, day);
+
+  // Reject impossible dates such as 2026-02-31.
+  if (date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+  return date;
+}
+
+function formatIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function calculateAge(birthDate: Date, today: Date = new Date()): number {
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const hasHadBirthdayThisYear =
+    today.getMonth() > birthDate.getMonth() ||
+    (today.getMonth() === birthDate.getMonth() &&
+      today.getDate() >= birthDate.getDate());
+
+  if (!hasHadBirthdayThisYear) {
+    age -= 1;
+  }
+  return age;
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+export function InfoRegion() {
+  const [username, setUsername] = useState("");
+  const [savedBirthday, setSavedBirthday] = useState("");
+  const [draftBirthday, setDraftBirthday] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const maxBirthday = formatIsoDate(new Date());
+
+  async function saveBirthday(
+    _previousError: string | null,
+    formData: FormData,
+  ): Promise<string | null> {
+    const newBirthday = String(formData.get("birthday") ?? "");
+
+    if (newBirthday === "" || newBirthday === savedBirthday) {
+      return null;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/updateBirthday?newBirthday=${encodeURIComponent(newBirthday)}`,
+        {
+          method: "POST",
+          credentials: "include",
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to update birthday.");
+      }
+
+      setSavedBirthday(newBirthday);
+      return null;
+    } catch {
+      return "Could not save your birthday. Try again.";
+    }
+  }
+
+  const [error, submitBirthday, isSaving] = useActionState<
+    string | null,
+    FormData
+  >(saveBirthday, null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function loadData() {
+      try {
+        const [userResponse, usernameResponse] = await Promise.all([
+          fetch(`${API_BASE_URL}/UserData`, {
+            credentials: "include",
+            signal,
+          }),
+          fetch(`${API_BASE_URL}/Account/username`, {
+            credentials: "include",
+            signal,
+          }),
+        ]);
+
+        if (!userResponse.ok || !usernameResponse.ok) {
+          throw new Error("Failed to load user information.");
+        }
+
+        const userData: UserData = await userResponse.json();
+        const fetchedUsername = await usernameResponse.text();
+
+        setUsername(fetchedUsername);
+        setSavedBirthday(userData.birthday);
+        setDraftBirthday(userData.birthday);
+      } catch {
+        if (!signal.aborted) {
+          setLoadError("Could not load your information.");
+        }
+      } finally {
+        if (!signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadData();
+    return () => controller.abort();
+  }, []);
+
+  const parsedBirthday = parseIsoDate(savedBirthday);
+  const age = parsedBirthday ? calculateAge(parsedBirthday) : null;
+  const canSave =
+    draftBirthday !== "" && draftBirthday !== savedBirthday && !isSaving;
+
+  if (isLoading) {
+    return (
+      <section aria-busy="true">
+        <p>Loading…</p>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="info-region-title">
+      <h2 id="info-region-title">Account</h2>
+
+      <dl>
+        <dt>Username</dt>
+        <dd>{username}</dd>
+
+        <dt>Age</dt>
+        <dd>{age ?? "Unavailable"}</dd>
+
+        <dt>Birthday</dt>
+        <dd>
+          <form action={submitBirthday}>
+            <input
+              id="birthday-input"
+              name="birthday"
+              type="date"
+              aria-label="Birthday"
+              value={draftBirthday}
+              max={maxBirthday}
+              disabled={isSaving}
+              onChange={(event) => setDraftBirthday(event.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={!canSave}
+              aria-label="Save birthday"
+              title="Save birthday"
+            >
+              <CheckIcon />
+            </button>
+          </form>
+        </dd>
+      </dl>
+
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+```
+
+The load error needs a state variable, since the code above calls `setLoadError` without declaring it. Add this line next to the other `useState` calls, and show it in the render alongside the save error:
+
+```tsx
+const [loadError, setLoadError] = useState<string | null>(null);
+```
+
+```tsx
+{(loadError || error) && <p role="alert">{loadError ?? error}</p>}
+```

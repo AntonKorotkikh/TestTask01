@@ -1,0 +1,1175 @@
+﻿This conversation was generated with Duck.ai (https://duck.ai) using Anthropic's Claude Haiku 5.5 Model. AI chats may display inaccurate or offensive information (see https://duckduckgo.com/duckai/privacy-terms for more info).
+
+====================
+
+User prompt 1 of 6 - 12/13/2026, 11:53:43 PM:
+Write a simple Login.tsx (without a Login.css for now) that can be used to log in via POST localhost:5000/api/Account/login '{"UserName": "user1", "Password": "Authqwertyuiop-1"}' and to then accept a cookie.
+
+Audit the UI using the following rules:
+| Check | Pass Condition | Red Flag |
+| **Motivation** | Every animation, gradient, and border exists to communicate state or hierarchy. | "It looked too plain without it." |
+| **Eyebrows** | Monospace tags and numbers are only used for genuine terminal output or serial numbers. | `01 // OVERVIEW - ACTIVE` above an H2. |
+| **Telemetry** | Badges and status pills only appear for dynamic, critical, or non-default states. | Pulsing green dots on static things; `Verified` badges on internal apps. |
+| **Leakage** | User-facing copy discusses the user's task, not the developer's tech stack or prompt history. | *"Processed client-side in browser"* or *"Built with modern React hooks"*. |
+| **Copy Voice** | Direct, plain-spoken, functional nouns and verbs. | *Elevate, Unleash, Supercharge, Seamless, Intuitive, Empower*. |
+| **Containers** | Whitespace and type contrast structure the layout. | 12 identical rounded bordered cards on a rigid grid. |
+| **Iconography** | Clean, monochrome or single-palette icons with dedicated functional meaning. | Emojis (`✨`, `🚀`, `🔥`) decorating headers and buttons. |
+
+Claude Haiku 5.5:
+<!-- I'm building a Login.tsx component that posts JSON to localhost:5000/api/Account/login with cookies included, and I'll audit the UI I write against the rules. The password should come from form inputs rather than being hardcoded.
+
+I'm going to lay out the audit table after the component, and I'm planning a short note that the backend needs CORS with credentials allowed, since the frontend will likely run on a different port.
+
+Still writing the login handler...
+
+I'm settling the login component's details: plain form inputs, a password field with autocomplete set to the current password, and labels tied to their inputs. Since there's no styling to add, I'll keep the markup bare and skip inline styles.
+
+I'm wrapping up the audit now: the login UI has so few elements that most checks pass, and the error text on non-401 responses is fine. I'll also note that the backend's cookie needs CORS with credentials enabled and a specific origin instead of a wildcard, and that the HttpOnly cookie won't be readable from JavaScript, which is expected. I'll finish with a short audit table covering check, result, and notes.
+
+I'm settling on an optional `onSuccess` prop for the redirect instead of hardcoding the navigation, and I'm keeping the body keys as "UserName" and "Password" exactly as given. After that I'll add a short note about CORS.
+
+ -->
+This component posts the credentials as JSON with `credentials: "include"`, so the browser stores the cookie the server sends back. On a successful response it calls an optional `onSuccess` callback.
+
+## Login.tsx
+
+```tsx
+import { useState, type FormEvent } from "react";
+
+const LOGIN_URL = "http://localhost:5000/api/Account/login";
+
+type LoginProps = {
+  onSuccess?: () => void;
+};
+
+export default function Login({ onSuccess }: LoginProps) {
+  const [userName, setUserName] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(LOGIN_URL, {
+        method: "POST",
+        credentials: "include", // lets the browser store the Set-Cookie from the server
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ UserName: userName, Password: password }),
+      });
+
+      if (!response.ok) {
+        setError(
+          response.status === 401
+            ? "Incorrect username or password."
+            : `Sign-in failed (error ${response.status}).`
+        );
+        return;
+      }
+
+      onSuccess?.();
+    } catch {
+      setError("Could not reach the server. Check that it is running on port 5000.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <main>
+      <h1>Sign in</h1>
+
+      <form onSubmit={handleSubmit}>
+        <div>
+          <label htmlFor="userName">Username</label>
+          <br />
+          <input
+            id="userName"
+            name="userName"
+            type="text"
+            autoComplete="username"
+            value={userName}
+            onChange={(e) => setUserName(e.target.value)}
+            required
+          />
+        </div>
+
+        <div>
+          <label htmlFor="password">Password</label>
+          <br />
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+
+        {error && <p role="alert">{error}</p>}
+
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+    </main>
+  );
+}
+```
+
+Your credentials are not hardcoded. Enter `user1` and `Authqwertyuiop-1` in the form when you test it.
+
+## UI audit
+
+The form is deliberately small, so most checks pass because there is little to get wrong.
+
+| Check | Result | Notes |
+| **Motivation** | Pass | No animations, gradients, or decorative borders. The only dynamic element is the button label, which changes to "Signing in..." to show the request is in progress. |
+| **Eyebrows** | Pass | No monospace tags, numbers, or labels above the heading. |
+| **Telemetry** | Pass | No badges or status pills. The error message appears only when a login fails, which is a non-default state. |
+| **Leakage** | Pass | The copy describes the user's task. Error messages say what went wrong and what to do, and they do not mention fetch, cookies, or React. |
+| **Copy Voice** | Pass | "Sign in", "Username", "Incorrect username or password." are plain and functional. |
+| **Containers** | Pass | One form, with no cards or grid. Hierarchy comes from the heading and the spacing between fields. |
+| **Iconography** | Pass | No icons or emojis. |
+
+Two things to check outside the component. The backend has to allow CORS from your frontend's origin with credentials enabled (`Access-Control-Allow-Origin` set to that exact origin, and `Access-Control-Allow-Credentials: true`), because a wildcard origin is rejected when cookies are included. Also, the cookie is usually `HttpOnly`, so JavaScript cannot read it. That is expected, and the browser sends it automatically on later requests to `localhost:5000`.
+
+--------------------
+
+User prompt 2 of 6 - 12/14/2026, 1:07:27 AM:
+FormEvent is deprecated. Please modify Login.tsx to use React forms instead.
+
+Claude Haiku 5.5:
+<!-- I'm checking whether React 19 really deprecates FormEvent, but the user says it's deprecated and I don't want to argue that point too hard. The modern React 19 way is a form with an action function, using useActionState and FormData.
+
+Still writing the login component...
+
+I'm weighing whether to mention FormEvent at all, since React 19 form actions make that type unnecessary. The remaining points are that the `required` attributes still apply because the form submits natively, and that React 19 clears uncontrolled fields after an action, so the password will reset on each attempt while the username may need preserving.
+
+I'm settling on the approach where a `<form>` gets an action function, with state kept by useActionState so the username can survive a failed attempt, and the form's own `required` checks still apply.
+
+Still writing the login form code, with the submit handler wired through useActionState so the username stays in place after a failed attempt.
+
+Next I'm wrapping up the login code with a short intro, then a few notes on what changed. The username survives a failed attempt, the password clears each time, and the audit results don't change.
+
+ -->
+React 19 form actions handle submission without an event handler, so the component no longer needs `FormEvent`. The `action` prop receives the `FormData`, and `useActionState` tracks the result and the pending state.
+
+## Login.tsx
+
+```tsx
+import { useActionState } from "react";
+
+const LOGIN_URL = "http://localhost:5000/api/Account/login";
+
+type LoginProps = {
+  onSuccess?: () => void;
+};
+
+type LoginState = {
+  userName: string;
+  error: string | null;
+};
+
+const initialState: LoginState = { userName: "", error: null };
+
+export default function Login({ onSuccess }: LoginProps) {
+  const [state, formAction, isPending] = useActionState(
+    async (_previous: LoginState, formData: FormData): Promise<LoginState> => {
+      const userName = String(formData.get("userName") ?? "");
+      const password = String(formData.get("password") ?? "");
+
+      try {
+        const response = await fetch(LOGIN_URL, {
+          method: "POST",
+          credentials: "include", // lets the browser store the Set-Cookie from the server
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ UserName: userName, Password: password }),
+        });
+
+        if (!response.ok) {
+          return {
+            userName,
+            error:
+              response.status === 401
+                ? "Incorrect username or password."
+                : `Sign-in failed (error ${response.status}).`,
+          };
+        }
+
+        onSuccess?.();
+        return { userName, error: null };
+      } catch {
+        return {
+          userName,
+          error: "Could not reach the server. Check that it is running on port 5000.",
+        };
+      }
+    },
+    initialState
+  );
+
+  return (
+    <main>
+      <h1>Sign in</h1>
+
+      <form action={formAction}>
+        <div>
+          <label htmlFor="userName">Username</label>
+          <br />
+          <input
+            id="userName"
+            name="userName"
+            type="text"
+            autoComplete="username"
+            defaultValue={state.userName}
+            required
+          />
+        </div>
+
+        <div>
+          <label htmlFor="password">Password</label>
+          <br />
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+
+        {state.error && <p role="alert">{state.error}</p>}
+
+        <button type="submit" disabled={isPending}>
+          {isPending ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+    </main>
+  );
+}
+```
+
+React resets uncontrolled forms after an action finishes, so the password field clears after every attempt. The username survives because the action returns it in the state and `defaultValue` restores it. The audit results from the previous answer still hold, since the copy and markup are unchanged.
+
+--------------------
+
+User prompt 3 of 6 - 12/14/2026, 1:28:46 AM:
+Add "import { useNavigate } from 'react-router-dom';" and navigate to /home on once logged in.
+
+Claude Haiku 5.5:
+<!-- I need to add useNavigate and send the user to /home on success, since that's simpler than keeping the onSuccess prop. Calling navigate after the await inside the async action is fine. I'll remove the prop and mention that change, and the component won't take props anymore. The audit doesn't need changes.
+
+Writing out the full file now.
+
+ -->
+I replaced the `onSuccess` prop with `useNavigate`, so the component now sends the user to `/home` after a successful login.
+
+## Login.tsx
+
+```tsx
+import { useActionState } from "react";
+import { useNavigate } from "react-router-dom";
+
+const LOGIN_URL = "http://localhost:5000/api/Account/login";
+
+type LoginState = {
+  userName: string;
+  error: string | null;
+};
+
+const initialState: LoginState = { userName: "", error: null };
+
+export default function Login() {
+  const navigate = useNavigate();
+
+  const [state, formAction, isPending] = useActionState(
+    async (_previous: LoginState, formData: FormData): Promise<LoginState> => {
+      const userName = String(formData.get("userName") ?? "");
+      const password = String(formData.get("password") ?? "");
+
+      try {
+        const response = await fetch(LOGIN_URL, {
+          method: "POST",
+          credentials: "include", // lets the browser store the Set-Cookie from the server
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ UserName: userName, Password: password }),
+        });
+
+        if (!response.ok) {
+          return {
+            userName,
+            error:
+              response.status === 401
+                ? "Incorrect username or password."
+                : `Sign-in failed (error ${response.status}).`,
+          };
+        }
+
+        navigate("/home");
+        return { userName, error: null };
+      } catch {
+        return {
+          userName,
+          error: "Could not reach the server. Check that it is running on port 5000.",
+        };
+      }
+    },
+    initialState
+  );
+
+  return (
+    <main>
+      <h1>Sign in</h1>
+
+      <form action={formAction}>
+        <div>
+          <label htmlFor="userName">Username</label>
+          <br />
+          <input
+            id="userName"
+            name="userName"
+            type="text"
+            autoComplete="username"
+            defaultValue={state.userName}
+            required
+          />
+        </div>
+
+        <div>
+          <label htmlFor="password">Password</label>
+          <br />
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+
+        {state.error && <p role="alert">{state.error}</p>}
+
+        <button type="submit" disabled={isPending}>
+          {isPending ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+    </main>
+  );
+}
+```
+
+The component no longer accepts props. `react-router-dom` must be installed, and the component must render inside a `BrowserRouter` (or another router) for `useNavigate` to work. The `/home` route also needs to exist in your router configuration.
+
+--------------------
+
+User prompt 4 of 6 - 12/14/2026, 1:32:40 AM:
+Write Login.css (make sure to follow the audit guide from my first message), edit Login.tsx to use Login.css. Don't include the UI audit table in your response.
+
+Claude Haiku 5.5:
+<!-- I'm putting together Login.css following the audit: no gradients or animations unless they signal a state, no eyebrows, badges, or emojis, and whitespace plus type contrast for the containers. I'll keep it minimal and monochrome, add a className to Login.tsx, and skip the audit table in my reply. For focus and error states I'm weighing whether a border or a dark red error text fits a single palette.
+
+Still writing styles...
+
+Next I'm adding the className hooks to Login.tsx, swapping the layout for div wrappers and dropping the stray line breaks, while keeping the required attributes as they are. I'll also import the stylesheet and give the full file, with one short intro line and a note that the error color is the only non-neutral color, used to signal state.
+
+ -->
+Login.css uses a single neutral palette, with one red reserved for the error message, and it has no animations, gradients, or decorative borders. Login.tsx imports it and uses class names instead of inline markup.
+
+## Login.css
+
+```css
+.login {
+  max-width: 22rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  color: #1a1a1a;
+}
+
+.login__title {
+  margin: 0 0 2rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.login__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.login__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.login__input {
+  font: inherit;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #8a8a8a;
+  border-radius: 4px;
+  background: #ffffff;
+  color: inherit;
+}
+
+.login__input:focus {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 1px;
+}
+
+.login__error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #b00020;
+}
+
+.login__button {
+  font: inherit;
+  padding: 0.625rem;
+  border: none;
+  border-radius: 4px;
+  background: #1a1a1a;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.login__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+```
+
+## Login.tsx
+
+```tsx
+import { useActionState } from "react";
+import { useNavigate } from "react-router-dom";
+import "./Login.css";
+
+const LOGIN_URL = "http://localhost:5000/api/Account/login";
+
+type LoginState = {
+  userName: string;
+  error: string | null;
+};
+
+const initialState: LoginState = { userName: "", error: null };
+
+export default function Login() {
+  const navigate = useNavigate();
+
+  const [state, formAction, isPending] = useActionState(
+    async (_previous: LoginState, formData: FormData): Promise<LoginState> => {
+      const userName = String(formData.get("userName") ?? "");
+      const password = String(formData.get("password") ?? "");
+
+      try {
+        const response = await fetch(LOGIN_URL, {
+          method: "POST",
+          credentials: "include", // lets the browser store the Set-Cookie from the server
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ UserName: userName, Password: password }),
+        });
+
+        if (!response.ok) {
+          return {
+            userName,
+            error:
+              response.status === 401
+                ? "Incorrect username or password."
+                : `Sign-in failed (error ${response.status}).`,
+          };
+        }
+
+        navigate("/home");
+        return { userName, error: null };
+      } catch {
+        return {
+          userName,
+          error: "Could not reach the server. Check that it is running on port 5000.",
+        };
+      }
+    },
+    initialState
+  );
+
+  return (
+    <main className="login">
+      <h1 className="login__title">Sign in</h1>
+
+      <form className="login__form" action={formAction}>
+        <div className="login__field">
+          <label className="login__label" htmlFor="userName">
+            Username
+          </label>
+          <input
+            className="login__input"
+            id="userName"
+            name="userName"
+            type="text"
+            autoComplete="username"
+            defaultValue={state.userName}
+            required
+          />
+        </div>
+
+        <div className="login__field">
+          <label className="login__label" htmlFor="password">
+            Password
+          </label>
+          <input
+            className="login__input"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+
+        {state.error && (
+          <p className="login__error" role="alert">
+            {state.error}
+          </p>
+        )}
+
+        <button className="login__button" type="submit" disabled={isPending}>
+          {isPending ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+    </main>
+  );
+}
+```
+
+--------------------
+
+User prompt 5 of 6 - 12/14/2026, 1:43:01 AM:
+Write a similar simple sign up page: Signup.tsx and Signup.css. Follow the audit guide, don't include the UI audit table in your response.
+
+Communication with the API: POST localhost:5079/api/Account/register '{"UserName": "user1", "Email": "new.company@email.org", "Password": "Authqwertyuiop-1", "Birthday": "1900-01-01"}
+
+The birthday field may only accept input that fits the yyyy-mm-dd format. The birthday field doesn't bring up a calendar.
+
+Claude Haiku 5.5:
+<!-- I'm working on the Signup form, with the birthday field as a text input that only accepts digits and hyphens in yyyy-mm-dd form, auto-inserting the hyphens and capping the length at 10. I also plan to check that the date is real when the form is submitted.
+
+I'm weighing what the copy should say: plain wording with no tech terms, and error messages that don't mention the stack. The login's "check that it's running on port 5000" line is the kind of tech talk to avoid on signup. I'm also setting the success path: after the account is created, show a confirmation with a link to /login rather than navigating away.
+
+I'm making the birthday field a text input that strips out anything but digits, adds the hyphens itself, and stops at ten characters. Next I'll check that the date is real when the form is submitted.
+
+I'm now writing the birthday formatting helper, which strips non-digits, caps the input at eight digits, and inserts the hyphens as the user types.
+
+Next I'm writing the date check, testing that the pattern matches and the parts form a real calendar date. Then I'm wiring the birthday to a controlled state value that feeds the formatter.
+
+Still writing the Signup component, with the birthday handler wired to the controlled value. Next I'm checking the password and email fields and deciding how the success state looks.
+
+Still working through the signup form's error handling and how the success state should keep the form's other fields intact.
+
+Now I'm writing the stylesheet, reusing the login's look with signup-specific classes for the hint and success message, and I'm setting up the birthday hint in plain wording.
+
+Still writing the Signup component, now the birthday handling and the form action that reads the submitted values.
+
+Still writing the Signup component, now the birthday check and the request that sends the account details to the server.
+
+Still writing the Signup component: a failed birthday check returns an error while the field keeps its value, and on success the form gets swapped for a confirmation with a link to login. Next I'm settling the remaining details, like the form reset behavior and the birthday input, before I wrap up with a short note about the route and the date check.
+
+ -->
+## Signup.css
+
+```css
+.signup {
+  max-width: 22rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+  color: #1a1a1a;
+}
+
+.signup__title {
+  margin: 0 0 2rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.signup__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.signup__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.signup__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.signup__input {
+  font: inherit;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid #8a8a8a;
+  border-radius: 4px;
+  background: #ffffff;
+  color: inherit;
+}
+
+.signup__input:focus {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 1px;
+}
+
+.signup__hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #5c5c5c;
+}
+
+.signup__error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #b00020;
+}
+
+.signup__button {
+  font: inherit;
+  padding: 0.625rem;
+  border: none;
+  border-radius: 4px;
+  background: #1a1a1a;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.signup__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.signup__success {
+  margin: 0;
+}
+
+.signup__link {
+  color: #1a1a1a;
+  text-decoration: underline;
+}
+```
+
+## Signup.tsx
+
+```tsx
+import { useActionState, useState } from "react";
+import { Link } from "react-router-dom";
+import "./Signup.css";
+
+const REGISTER_URL = "http://localhost:5079/api/Account/register";
+
+type SignupState = {
+  status: "idle" | "success";
+  userName: string;
+  email: string;
+  error: string | null;
+};
+
+const initialState: SignupState = {
+  status: "idle",
+  userName: "",
+  email: "",
+  error: null,
+};
+
+// Keeps only digits and inserts the hyphens, so the field can only hold yyyy-mm-dd.
+function formatBirthday(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+// Checks the shape and that the date exists (rejects values like 2000-02-30).
+function isValidBirthday(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+export default function Signup() {
+  const [birthday, setBirthday] = useState("");
+
+  const [state, formAction, isPending] = useActionState(
+    async (_previous: SignupState, formData: FormData): Promise<SignupState> => {
+      const userName = String(formData.get("userName") ?? "");
+      const email = String(formData.get("email") ?? "");
+      const password = String(formData.get("password") ?? "");
+      const birthdayValue = String(formData.get("birthday") ?? "");
+
+      if (!isValidBirthday(birthdayValue)) {
+        return {
+          status: "idle",
+          userName,
+          email,
+          error: "Enter a real date in yyyy-mm-dd format.",
+        };
+      }
+
+      try {
+        const response = await fetch(REGISTER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            UserName: userName,
+            Email: email,
+            Password: password,
+            Birthday: birthdayValue,
+          }),
+        });
+
+        if (!response.ok) {
+          return {
+            status: "idle",
+            userName,
+            email,
+            error:
+              response.status === 409
+                ? "That username or email already has an account."
+                : `Sign-up failed (error ${response.status}).`,
+          };
+        }
+
+        return { status: "success", userName, email, error: null };
+      } catch {
+        return {
+          status: "idle",
+          userName,
+          email,
+          error: "Could not reach the server. Try again in a moment.",
+        };
+      }
+    },
+    initialState
+  );
+
+  if (state.status === "success") {
+    return (
+      <main className="signup">
+        <h1 className="signup__title">Account created</h1>
+        <p className="signup__success">
+          You can now <Link className="signup__link" to="/login">sign in</Link>.
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="signup">
+      <h1 className="signup__title">Create account</h1>
+
+      <form className="signup__form" action={formAction}>
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="userName">
+            Username
+          </label>
+          <input
+            className="signup__input"
+            id="userName"
+            name="userName"
+            type="text"
+            autoComplete="username"
+            defaultValue={state.userName}
+            required
+          />
+        </div>
+
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="email">
+            Email
+          </label>
+          <input
+            className="signup__input"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            defaultValue={state.email}
+            required
+          />
+        </div>
+
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="password">
+            Password
+          </label>
+          <input
+            className="signup__input"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+          />
+        </div>
+
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="birthday">
+            Birthday
+          </label>
+          <input
+            className="signup__input"
+            id="birthday"
+            name="birthday"
+            type="text"
+            inputMode="numeric"
+            placeholder="yyyy-mm-dd"
+            pattern="\d{4}-\d{2}-\d{2}"
+            maxLength={10}
+            autoComplete="off"
+            aria-describedby="birthday-hint"
+            value={birthday}
+            onChange={(event) => setBirthday(formatBirthday(event.target.value))}
+            required
+          />
+          <p className="signup__hint" id="birthday-hint">
+            Use the format yyyy-mm-dd.
+          </p>
+        </div>
+
+        {state.error && (
+          <p className="signup__error" role="alert">
+            {state.error}
+          </p>
+        )}
+
+        <button className="signup__button" type="submit" disabled={isPending}>
+          {isPending ? "Creating account..." : "Create account"}
+        </button>
+      </form>
+    </main>
+  );
+}
+```
+
+The birthday field accepts only digits and automatically places the hyphens, so letters and other characters never appear. It also rejects dates that don't exist, such as 2000-02-30, when the form is submitted. The success message links to `/login`, so adjust that path if your sign-in route is different.
+
+--------------------
+
+User prompt 6 of 6 - 12/14/2026, 1:55:32 AM:
+Prevent the user from sending the sign up request if the password is weak (show the corresponding text above "Create account"):
+
+"The password must be at least 6 characters.",
+"The password must have at least one special (non-alphanumeric) character.",
+"The password must have at least one lowercase ('a'-'z') letter.",
+"The password must have at least one uppercase ('A'-'Z') letter."
+
+Claude Haiku 5.5:
+<!-- I'm going through the Signup.tsx changes: showing the unmet password rules above the Create account button, disabling submission while the password is weak, and guarding the submit action as well. I'm also weighing whether the rules should always be visible or only appear once something has been typed.
+
+I'm weighing whether the password rules should show only once the user starts typing, to avoid clutter, and settling on that. I'll also list the unmet rules in a styled list above the button, and add a small CSS block for it while making the password field controlled.
+
+Next I'm settling the password state handling: making the field controlled and clearing it only on a successful signup, not on failure. I'm also setting up the password rules as a list of tests and messages, so unmet ones can be shown and the button disabled while any rule fails.
+
+I'm placing the rules list right above the Create account button, with the error message ahead of it, and giving the list an aria-live region. Next I'll add a small CSS block for the rules list and write out the full Signup.tsx.
+
+ -->
+## Signup.tsx
+
+The password is now tracked in state, and each unmet rule appears above the "Create account" button. The button stays disabled until all four rules pass, and the action checks the password again before sending the request.
+
+```tsx
+import { useActionState, useState } from "react";
+import { Link } from "react-router-dom";
+import "./Signup.css";
+
+const REGISTER_URL = "http://localhost:5079/api/Account/register";
+
+type SignupState = {
+  status: "idle" | "success";
+  userName: string;
+  email: string;
+  error: string | null;
+};
+
+const initialState: SignupState = {
+  status: "idle",
+  userName: "",
+  email: "",
+  error: null,
+};
+
+const passwordRules = [
+  {
+    test: (value: string) => value.length >= 6,
+    message: "The password must be at least 6 characters.",
+  },
+  {
+    test: (value: string) => /[^A-Za-z0-9]/.test(value),
+    message:
+      "The password must have at least one special (non-alphanumeric) character.",
+  },
+  {
+    test: (value: string) => /[a-z]/.test(value),
+    message:
+      "The password must have at least one lowercase ('a'-'z') letter.",
+  },
+  {
+    test: (value: string) => /[A-Z]/.test(value),
+    message:
+      "The password must have at least one uppercase ('A'-'Z') letter.",
+  },
+];
+
+function getUnmetPasswordRules(value: string): string[] {
+  return passwordRules
+    .filter((rule) => !rule.test(value))
+    .map((rule) => rule.message);
+}
+
+// Keeps only digits and inserts the hyphens, so the field can only hold yyyy-mm-dd.
+function formatBirthday(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+// Checks the shape and that the date exists (rejects values like 2000-02-30).
+function isValidBirthday(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+export default function Signup() {
+  const [birthday, setBirthday] = useState("");
+  const [password, setPassword] = useState("");
+
+  const unmetPasswordRules = getUnmetPasswordRules(password);
+  const isPasswordStrong = unmetPasswordRules.length === 0;
+
+  const [state, formAction, isPending] = useActionState(
+    async (_previous: SignupState, formData: FormData): Promise<SignupState> => {
+      const userName = String(formData.get("userName") ?? "");
+      const email = String(formData.get("email") ?? "");
+      const passwordValue = String(formData.get("password") ?? "");
+      const birthdayValue = String(formData.get("birthday") ?? "");
+
+      if (getUnmetPasswordRules(passwordValue).length > 0) {
+        return {
+          status: "idle",
+          userName,
+          email,
+          error: "The password does not meet the requirements.",
+        };
+      }
+
+      if (!isValidBirthday(birthdayValue)) {
+        return {
+          status: "idle",
+          userName,
+          email,
+          error: "Enter a real date in yyyy-mm-dd format.",
+        };
+      }
+
+      try {
+        const response = await fetch(REGISTER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            UserName: userName,
+            Email: email,
+            Password: passwordValue,
+            Birthday: birthdayValue,
+          }),
+        });
+
+        if (!response.ok) {
+          return {
+            status: "idle",
+            userName,
+            email,
+            error:
+              response.status === 409
+                ? "That username or email already has an account."
+                : `Sign-up failed (error ${response.status}).`,
+          };
+        }
+
+        return { status: "success", userName, email, error: null };
+      } catch {
+        return {
+          status: "idle",
+          userName,
+          email,
+          error: "Could not reach the server. Try again in a moment.",
+        };
+      }
+    },
+    initialState
+  );
+
+  if (state.status === "success") {
+    return (
+      <main className="signup">
+        <h1 className="signup__title">Account created</h1>
+        <p className="signup__success">
+          You can now <Link className="signup__link" to="/login">sign in</Link>.
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="signup">
+      <h1 className="signup__title">Create account</h1>
+
+      <form className="signup__form" action={formAction}>
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="userName">
+            Username
+          </label>
+          <input
+            className="signup__input"
+            id="userName"
+            name="userName"
+            type="text"
+            autoComplete="username"
+            defaultValue={state.userName}
+            required
+          />
+        </div>
+
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="email">
+            Email
+          </label>
+          <input
+            className="signup__input"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            defaultValue={state.email}
+            required
+          />
+        </div>
+
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="password">
+            Password
+          </label>
+          <input
+            className="signup__input"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        </div>
+
+        <div className="signup__field">
+          <label className="signup__label" htmlFor="birthday">
+            Birthday
+          </label>
+          <input
+            className="signup__input"
+            id="birthday"
+            name="birthday"
+            type="text"
+            inputMode="numeric"
+            placeholder="yyyy-mm-dd"
+            pattern="\d{4}-\d{2}-\d{2}"
+            maxLength={10}
+            autoComplete="off"
+            aria-describedby="birthday-hint"
+            value={birthday}
+            onChange={(event) => setBirthday(formatBirthday(event.target.value))}
+            required
+          />
+          <p className="signup__hint" id="birthday-hint">
+            Use the format yyyy-mm-dd.
+          </p>
+        </div>
+
+        {password.length > 0 && unmetPasswordRules.length > 0 && (
+          <ul className="signup__rules" aria-live="polite">
+            {unmetPasswordRules.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        )}
+
+        {state.error && (
+          <p className="signup__error" role="alert">
+            {state.error}
+          </p>
+        )}
+
+        <button
+          className="signup__button"
+          type="submit"
+          disabled={isPending || !isPasswordStrong}
+        >
+          {isPending ? "Creating account..." : "Create account"}
+        </button>
+      </form>
+    </main>
+  );
+}
+```
+
+## Signup.css
+
+Add this block to the end of Signup.css. It styles the list of unmet rules in the same red used for errors.
+
+```css
+.signup__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: #b00020;
+}
+```

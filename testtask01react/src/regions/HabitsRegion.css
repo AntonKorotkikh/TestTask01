@@ -1,0 +1,12 @@
+.habits__day {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+}
+
+.habits__day .region__input {
+    flex: 0 0 auto;
+    width: auto;
+}

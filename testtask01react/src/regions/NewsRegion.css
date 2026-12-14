@@ -1,0 +1,16 @@
+.news-region__item {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.news-region__title {
+    margin: 0;
+    font-weight: 600;
+}
+
+.news-region__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
