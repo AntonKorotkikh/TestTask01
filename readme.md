@@ -13,7 +13,7 @@
 Этот readme полностью написан мной.
 
 <p align="center">
-    <img src="docs/sign-up.png" width=300 />
+    <img src="docs/sign-in.png" width=300 />
     <img src="docs/create-account.png" width=300 />
 </p>
 <p align="center">
