@@ -13,12 +13,12 @@
 Этот readme полностью написан мной.
 
 <p align="center">
-    <img src="docs/sign-in.png" width=300 />
-    <img src="docs/create-account.png" width=300 />
+    <img src="docs/sign-in.png" width=350 />
+    <img src="docs/create-account.png" width=350 />
 </p>
 <p align="center">
-    <img src="docs/main-screen-1.png" width=300 />
-    <img src="docs/main-screen-2.png" width=300 />
+    <img src="docs/main-screen-1.png" width=350 />
+    <img src="docs/main-screen-2.png" width=350 />
 </p>
 
 ## Сборка и запуск
@@ -54,17 +54,17 @@ npm run dev
 ## Примеры состояния загрузки и отсутствия подходящих данных
 
 <p align="center">
-    <img src="docs/loading-1.png" width=250 />
-    <img src="docs/loading-2.png" width=250 />
-    <img src="docs/absent.png" width=250 />
+    <img src="docs/loading-1.png" width=300 />
+    <img src="docs/loading-2.png" width=300 />
+    <img src="docs/absent.png" width=300 />
 </p>
 
 ### Примеры ошибок (выключенный сервер бэкенда)
 
 <p align="center">
-    <img src="docs/error-1.png" width=250 />
-    <img src="docs/error-2.png" width=250 />
-    <img src="docs/error-3.png" width=250 />
+    <img src="docs/error-1.png" width=300 />
+    <img src="docs/error-2.png" width=300 />
+    <img src="docs/error-3.png" width=300 />
 </p>
 
 ## Адаптация подборки новостей
@@ -80,19 +80,19 @@ npm run dev
 В начале у всех интересов одинаковый приоритет и они все (обычно) попадают в подборку:
 
 <p align="center">
-    <img src="docs/state-1.png" width=300 />
+    <img src="docs/state-1.png" width=500 />
 </p>
 
 Убирая линуксовые новости и аппрувя виндовые, пользователь приходит к тому, что почти всегда видит виндовые:
 
 <p align="center">
-    <img src="docs/state-2.png" width=300 />
+    <img src="docs/state-2.png" width=500 />
 </p>
 
 Пример бана: после клика по "Show less like this" первая новость исчезла:
 
 <p align="center">
-    <img src="docs/state-3.png" width=300 />
+    <img src="docs/state-3.png" width=500 />
 </p>
 
 ### Карта и кубик
@@ -100,7 +100,7 @@ npm run dev
 БД хранит значения кубика и карты в таблицах `UserDice` и `UserTarotCards`. В `UserData` каждого пользователя есть поле для кубика и поле для карты, изначально их значения `null`. На сайте это видно так:
 
 <p align="center">
-    <img src="docs/empty-dice-and-card.png" width=300 />
+    <img src="docs/empty-dice-and-card.png" width=350 />
 </p>
 
 После первого броска кубика и получения первой карты работают правила: следующий раз кубик можно кинуть через час, получить новую карту -- через сутки. Время проверяется на стороне сервера.
